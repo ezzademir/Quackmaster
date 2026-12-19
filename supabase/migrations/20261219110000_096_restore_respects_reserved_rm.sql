@@ -1,4 +1,4 @@
--- 094: restoring a voided production run must not consume reserved raw materials.
+-- 096: restoring a voided production run must not consume reserved raw materials.
 -- RUN AS ONE BATCH: psql -1 -v ON_ERROR_STOP=1 -f <this file>. NEVER plain `psql -f`.
 --
 -- admin_restore_voided_production_run re-consumes the run's materials through

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import OLD from '../../supabase/migrations/20260814072218_production_run_void_restore.sql?raw';
 import VOID from '../../supabase/migrations/20260909150200_064_pack3_void_delete_integrity.sql?raw';
-import MIG from '../../supabase/migrations/20261219110000_094_restore_respects_reserved_rm.sql?raw';
+import MIG from '../../supabase/migrations/20261219110000_096_restore_respects_reserved_rm.sql?raw';
 import { pgliteTemplate } from '../test/pgliteTemplate';
 
 const RM = '00000000-0000-0000-0000-0000000000a2';
@@ -133,7 +133,7 @@ const freshFixed = pgliteTemplate(async (pg) => {
   await pg.exec(SEED);
 });
 
-describe('094 restore refuses to consume reserved raw materials', () => {
+describe('096 restore refuses to consume reserved raw materials', () => {
   it('shows the live helper letting restore drop on-hand below reserved', async () => {
     const pg = await freshOld();
     await pg.query(`SELECT public.admin_restore_voided_production_run('${RUN}', 'KT-0007')`);
