@@ -150,6 +150,21 @@ describe('PoCancelPanel procurement', () => {
 });
 
 describe('PoCancelPanel admin', () => {
+  it('shows Cancel order for an accepted order that has not received stock', async () => {
+    requestCancelPurchaseOrder.mockResolvedValue({
+      data: { success: true, po_kept_as_cancelled: true },
+      error: null,
+    });
+    render(
+      <PoCancelPanel
+        po={{ id: 'po-ordered', order_number: 'PO-0002', status: 'ordered', items: [{ quantity_received: 0 }] }}
+        role="admin"
+        uid="admin-1"
+      />
+    );
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Cancel order' })).toBeTruthy());
+  });
+
   it('sends a mandatory reason through requestCancelPurchaseOrder', async () => {
     requestCancelPurchaseOrder.mockResolvedValue({
       data: { success: true, po_kept_as_cancelled: true },
@@ -193,7 +208,9 @@ describe('Procurement.tsx wiring contract', () => {
 
   it('wires the panel and does not render the old cancel RPC button for procurement', () => {
     expect(src).toMatch(/PoCancelPanel/);
+    expect(src).toMatch(/poUsesCancelRpc\(po\)/);
     expect(src).toMatch(/purchaseOrderCanSimpleDelete\(po\) && onDelete/);
+    expect(src).toMatch(/status.*=== 'draft'/);
     expect(src).not.toMatch(/purchaseOrderUseCancelRpc\(po\) \? 'Cancel order' : 'Delete order'/);
     expect(src).not.toMatch(/cancel_purchase_order/);
     expect(src).not.toMatch(/reverse bill/i);

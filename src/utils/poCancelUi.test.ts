@@ -269,31 +269,41 @@ describe('latestRequestByPo', () => {
 });
 
 describe('poUsesCancelRpc', () => {
-  it('is true for receipts or partial/received; false for draft and ordered-with-no-receipts', () => {
+  it('is true for accepted orders, including ordered-with-no-receipts; false for drafts', () => {
     expect(poUsesCancelRpc(PO_RECEIVED)).toBe(true);
     expect(poUsesCancelRpc(PO_PARTIAL)).toBe(true);
     expect(poUsesCancelRpc({ status: 'ordered', items: [{ quantity_received: 1 }] })).toBe(true);
     expect(poUsesCancelRpc({ status: 'partial', items: [] })).toBe(true);
+    expect(poUsesCancelRpc({ status: 'closed_short', items: [] })).toBe(true);
+    expect(poUsesCancelRpc(PO_ORDERED_EMPTY)).toBe(true);
     expect(poUsesCancelRpc(PO_DRAFT)).toBe(false);
-    expect(poUsesCancelRpc(PO_ORDERED_EMPTY)).toBe(false);
   });
 });
 
 describe('poCancelActions role matrix', () => {
-  it('hides cancel-request controls on drafts and ordered-with-no-receipts', () => {
-    for (const po of [PO_DRAFT, PO_ORDERED_EMPTY]) {
-      expect(poCancelActions({ role: 'procurement', uid: 'buyer-qt', po, latestRequest: null })).toEqual({
-        requestCancel: false,
-        directCancel: false,
-        approve: false,
-        reject: false,
-        notices: [],
-      });
-      expect(poCancelActions({ role: 'admin', uid: 'admin', po, latestRequest: null })).toMatchObject({
-        requestCancel: false,
-        directCancel: false,
-      });
-    }
+  it('hides cancel-request controls on drafts', () => {
+    expect(poCancelActions({ role: 'procurement', uid: 'buyer-qt', po: PO_DRAFT, latestRequest: null })).toEqual({
+      requestCancel: false,
+      directCancel: false,
+      approve: false,
+      reject: false,
+      notices: [],
+    });
+    expect(poCancelActions({ role: 'admin', uid: 'admin', po: PO_DRAFT, latestRequest: null })).toMatchObject({
+      requestCancel: false,
+      directCancel: false,
+    });
+  });
+
+  it('offers cancel on an accepted order that has not received stock yet', () => {
+    expect(poCancelActions({ role: 'procurement', uid: 'buyer-qt', po: PO_ORDERED_EMPTY, latestRequest: null })).toMatchObject({
+      requestCancel: true,
+      directCancel: false,
+    });
+    expect(poCancelActions({ role: 'admin', uid: 'admin', po: PO_ORDERED_EMPTY, latestRequest: null })).toMatchObject({
+      requestCancel: false,
+      directCancel: true,
+    });
   });
 
   it('procurement own tag: request form when none or rejected; pending notice only while pending', () => {

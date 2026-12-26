@@ -266,6 +266,8 @@ describe('089 files: stamp after 090, rollback pairing, apply/rollback headers',
   it('cancel button and confirm no longer say the PO is deleted', () => {
     expect(PROCUREMENT_TSX).not.toMatch(/Cancel & delete order/);
     expect(PROCUREMENT_TSX).toMatch(/PoCancelPanel/);
+    expect(PROCUREMENT_TSX).toMatch(/poUsesCancelRpc\(po\)/);
+    expect(PROCUREMENT_TSX).not.toMatch(/ordered with no receipts/);
     expect(PROCUREMENT_TSX).not.toMatch(/Cancel and permanently delete purchase order/);
     expect(PROCUREMENT_TSX).not.toMatch(/cancel_purchase_order/);
   });
@@ -367,6 +369,19 @@ describe('089: request then approve, reject, admin direct, guards, RLS, atomicit
     expect(await rows(pg, `select order_number, unit_price_rm::float p, price_source from v_supplier_order_prices where raw_material_id='${RM}'`)).toEqual([
       { order_number: 'PO-QT', p: 3, price_source: 'order' },
     ]);
+  });
+
+  it('hard-deleting an accepted unreceived order fails on the auto bill; cancel still voids that bill', async () => {
+    const pg = await db();
+    expect(await rows(pg, `select status, (select coalesce(sum(quantity_received),0)::float from purchase_order_items where purchase_order_id='${PO_QT}') rcv from purchase_orders where id='${PO_QT}'`)).toEqual([
+      { status: 'ordered', rcv: 0 },
+    ]);
+    expect(await count(pg, `select * from supplier_bills where purchase_order_id='${PO_QT}' and voided_at is null`)).toBe(1);
+    expect(await as(pg, ADMIN, () => err(pg.exec(`DELETE FROM purchase_orders WHERE id='${PO_QT}'`)))).toMatch(/supplier_bills|foreign key|violat/i);
+    expect(await rows(pg, `select status from purchase_orders where id='${PO_QT}'`)).toEqual([{ status: 'ordered' }]);
+    expect(await as(pg, ADMIN, () => rpc(pg, `select cancel_purchase_order('${PO_QT}') r`))).toMatchObject({ success: true });
+    expect(await rows(pg, `select status from purchase_orders where id='${PO_QT}'`)).toEqual([{ status: 'cancelled' }]);
+    expect(await count(pg, `select * from supplier_bills where purchase_order_id='${PO_QT}' and voided_at is null`)).toBe(0);
   });
 
   it('a billed PO is refused on request, approve and admin cancel; nothing changes; message points at accounting', async () => {

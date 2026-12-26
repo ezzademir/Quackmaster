@@ -241,7 +241,10 @@ export function poUsesCancelRpc(po: CancelPoLike): boolean {
   const items = po.items ?? [];
   if (items.some((i) => (Number(i.quantity_received) || 0) > 0)) return true;
   const st = String(po.status ?? '').trim().toLowerCase();
-  return st === 'partial' || st === 'received';
+  // Accepting an order creates a supplier bill (092). A hard DELETE then fails on
+  // supplier_bills.purchase_order_id ON DELETE RESTRICT, so ordered / closed-short
+  // rows must go through cancel even when nothing has been received yet.
+  return st === 'ordered' || st === 'partial' || st === 'received' || st === 'closed_short';
 }
 
 export function poCancelActions({
