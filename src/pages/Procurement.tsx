@@ -25,6 +25,7 @@ import { useRegisterRefresh } from '../utils/pageRefresh';
 import { DEFAULT_OVER_RECEIPT_TOLERANCE_PCT, planReceipt, rpcLines } from '../utils/poReceipt';
 import { extractAtomicRpcErrorCode } from '../utils/atomicRpcErrors';
 import { defaultEntityCode, poSelectableSuppliers, purchaseOrderInsertPayload, supplierInsertPayload, type MyEntity } from '../utils/procurementPayloads';
+import { poUsesCancelRpc } from '../utils/poCancelUi';
 import type { Supplier, RawMaterial, PurchaseOrder, PurchaseOrderItem } from '../types';
 
 type Tab = 'orders' | 'suppliers' | 'materials' | 'cancellations';
@@ -437,24 +438,9 @@ type POWithDetails = PurchaseOrder & {
   items?: (PurchaseOrderItem & { material?: RawMaterial })[];
 };
 
-function purchaseOrderNeedsStockReversal(po: POWithDetails): boolean {
-  return (po.items ?? []).some((i) => (Number(i.quantity_received) || 0) > 0);
-}
-
-/** Drafts; or ordered with no receipts (plain DELETE, no RPC). */
+/** Drafts only. Accepting an order creates a supplier bill, so a hard DELETE is refused. */
 function purchaseOrderCanSimpleDelete(po: POWithDetails): boolean {
-  const status = String(po.status ?? '').trim().toLowerCase();
-  if (status === 'draft') return true;
-  if (status !== 'ordered') return false;
-  const items = po.items ?? [];
-  return items.every((i) => (Number(i.quantity_received) || 0) === 0);
-}
-
-/** Use DB RPC: receipt reversal was applied, or status is partial/received (delete after optional no-op reversal). */
-function purchaseOrderUseCancelRpc(po: POWithDetails): boolean {
-  if (purchaseOrderNeedsStockReversal(po)) return true;
-  const st = String(po.status ?? '').trim().toLowerCase();
-  return st === 'partial' || st === 'received';
+  return String(po.status ?? '').trim().toLowerCase() === 'draft';
 }
 
 function NewPOModal({
@@ -1156,7 +1142,7 @@ function PODetailModal({
         )}
       </div>
 
-      {user && (isAdmin || isProcurement) && purchaseOrderUseCancelRpc(po) && (
+      {user && (isAdmin || isProcurement) && poUsesCancelRpc(po) && (
         <div className="mt-6">
           <PoCancelPanel
             po={po}
@@ -1370,11 +1356,7 @@ export function Procurement() {
       return;
     }
 
-    const isDraft = String(po.status ?? '').trim().toLowerCase() === 'draft';
-    const message = isDraft
-      ? `Delete draft purchase order ${po.order_number}? You cannot undo this.`
-      : `Delete purchase order ${po.order_number}? It has not received any stock yet. You cannot undo this.`;
-    if (!confirm(message)) return;
+    if (!confirm(`Delete draft purchase order ${po.order_number}? You cannot undo this.`)) return;
 
     const { error } = await retryWithBackoff(async () => await supabase.from('purchase_orders').delete().eq('id', po.id));
 
